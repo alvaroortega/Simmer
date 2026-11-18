@@ -18,6 +18,9 @@ from simmer_backend.db.session import Base
 
 class Recipe(Base):
     __tablename__ = "recipes"
+    # Fetch server-generated values (timestamps) via INSERT ... RETURNING so
+    # they're loaded even when the object is used after its session closes.
+    __mapper_args__ = {"eager_defaults": True}
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     owner_id: Mapped[UUID] = mapped_column(index=True)
@@ -48,6 +51,7 @@ class Recipe(Base):
 
 class RecipeVersion(Base):
     __tablename__ = "recipe_versions"
+    __mapper_args__ = {"eager_defaults": True}
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     recipe_id: Mapped[UUID] = mapped_column(
