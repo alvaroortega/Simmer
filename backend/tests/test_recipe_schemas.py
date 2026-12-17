@@ -21,7 +21,12 @@ def test_valid_draft_keeps_unknowns_null_and_source_wording() -> None:
     data = RecipeCreate.model_validate(
         content(
             ingredients=[
-                {"original_text": "200 g spaghetti", "item": "spaghetti", "quantity": 200, "unit": "g"},
+                {
+                    "original_text": "200 g spaghetti",
+                    "item": "spaghetti",
+                    "quantity": 200,
+                    "unit": "g",
+                },
                 {"original_text": "salt to taste", "item": "salt"},
                 {"original_text": "2-3 cloves garlic"},
             ],
@@ -86,7 +91,12 @@ def test_title_length_limit_applies_after_trimming() -> None:
         pytest.param(ingredient(quantity="to taste"), id="text quantity"),
         pytest.param(ingredient(quantity=True), id="boolean quantity"),
         pytest.param(
-            content(ingredients=[{"id": DUP_ID, "original_text": "a"}, {"id": DUP_ID, "original_text": "b"}]),
+            content(
+                ingredients=[
+                    {"id": DUP_ID, "original_text": "a"},
+                    {"id": DUP_ID, "original_text": "b"},
+                ]
+            ),
             id="duplicate ingredient ids",
         ),
         pytest.param(

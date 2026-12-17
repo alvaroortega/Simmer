@@ -2,9 +2,9 @@ import logging
 
 from alembic import context
 
+import simmer_backend.db.models  # noqa: F401  (registers tables on Base.metadata)
 from simmer_backend.core.config import settings
 from simmer_backend.db.session import Base, engine
-import simmer_backend.db.models  # noqa: F401  (registers tables on Base.metadata)
 
 config = context.config
 

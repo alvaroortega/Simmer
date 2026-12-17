@@ -19,6 +19,9 @@ class InputModel(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
         str_strip_whitespace=True,
+        # Defaulted fields (ids, lists) are optional in requests but always
+        # present in responses; publish them as required in response schemas.
+        json_schema_serialization_defaults_required=True,
     )
 
 

@@ -11,7 +11,7 @@ operations can be combined atomically::
 from typing import NamedTuple
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from simmer_backend.db.models import Recipe, RecipeVersion
@@ -54,6 +54,39 @@ def create_recipe_draft(
     session.flush()
 
     return CreatedRecipe(recipe=recipe, version=version)
+
+
+def approve_version(session: Session, *, recipe: Recipe, version: RecipeVersion) -> None:
+    """Approve a draft and make it the recipe's current version, without committing."""
+    if version.recipe_id != recipe.id:
+        raise ValueError("Version does not belong to this recipe")
+    if version.review_status != "draft":
+        raise ValueError(f"Only drafts can be approved, not {version.review_status!r} versions")
+
+    version.review_status = "approved"
+    # Use the database clock, like created_at/updated_at, so timestamps are
+    # comparable (the app and DB clocks can differ).
+    version.approved_at = func.now()
+    recipe.current_version_id = version.id
+    session.flush()
+    # An assigned SQL expression isn't loaded back by the flush; load it now so
+    # it stays readable after the caller's session closes.
+    session.refresh(version, attribute_names=["approved_at"])
+
+
+def get_recipe(session: Session, *, owner_id: UUID, recipe_id: UUID) -> Recipe | None:
+    """Return an owner's non-archived recipe, or None.
+
+    As with get_recipe_version, a missing recipe and another owner's recipe
+    are indistinguishable to the caller.
+    """
+    return session.scalar(
+        select(Recipe).where(
+            Recipe.id == recipe_id,
+            Recipe.owner_id == owner_id,
+            Recipe.archived_at.is_(None),
+        )
+    )
 
 
 def get_recipe_version(

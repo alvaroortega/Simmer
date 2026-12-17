@@ -5,5 +5,17 @@
   "projectType": "application",
   "tags": [],
   "// targets": "to see all targets run: nx show project web --web",
-  "targets": {}
+  "targets": {
+    "api-types": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "commands": [
+          "uv run --project backend python -m simmer_backend.openapi apps/web/src/api/openapi.json",
+          "openapi-typescript apps/web/src/api/openapi.json -o apps/web/src/api/schema.ts"
+        ],
+        "parallel": false
+      }
+    }
+  }
 }

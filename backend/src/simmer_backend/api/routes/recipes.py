@@ -1,11 +1,27 @@
-from fastapi import APIRouter, status
-from sqlalchemy import func
+from uuid import UUID
+
+from fastapi import APIRouter, HTTPException, status
 
 from simmer_backend.api.dependencies import CurrentOwnerDep, SessionDep
 from simmer_backend.db.models import Recipe, RecipeVersion
 from simmer_backend.schemas.recipes import RecipeCreate, RecipeRead, RecipeVersionRead
+from simmer_backend.services.recipes import (
+    approve_version,
+    create_recipe_draft,
+    get_recipe,
+    get_recipe_version,
+)
 
 router = APIRouter(prefix="/recipes", tags=["recipes"])
+
+
+def _recipe_read(recipe: Recipe, version: RecipeVersion) -> RecipeRead:
+    return RecipeRead(
+        id=recipe.id,
+        created_at=recipe.created_at,
+        updated_at=recipe.updated_at,
+        current_version=RecipeVersionRead.model_validate(version),
+    )
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -16,35 +32,41 @@ def create_recipe(
 ) -> RecipeRead:
     """Create a manually entered recipe.
 
-    Manual entries are approved immediately; review-before-approval applies
-    to extracted and AI-proposed versions.
+    Manual entries are approved immediately (decision A11); review-before-
+    approval applies to extracted and AI-proposed versions.
     """
-    recipe = Recipe(owner_id=owner_id)
-    session.add(recipe)
-    # recipes and recipe_versions reference each other, so insert the recipe,
-    # then the version, then point the recipe at it.
-    session.flush()
+    with session.begin():
+        recipe, version = create_recipe_draft(session, owner_id=owner_id, data=payload)
+        approve_version(session, recipe=recipe, version=version)
 
-    version = RecipeVersion(
+    return _recipe_read(recipe, version)
+
+
+@router.get("/{recipe_id}")
+def read_recipe(
+    recipe_id: UUID,
+    session: SessionDep,
+    owner_id: CurrentOwnerDep,
+) -> RecipeRead:
+    """Return a recipe with its current approved version.
+
+    Missing, archived and other owners' recipes all return the same 404.
+    """
+    not_found = HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Recipe not found")
+
+    recipe = get_recipe(session, owner_id=owner_id, recipe_id=recipe_id)
+    # Known gap: a recipe whose only version is still a draft (future extraction
+    # flow) has no current version and is reported as not found for now.
+    if recipe is None or recipe.current_version_id is None:
+        raise not_found
+
+    version = get_recipe_version(
+        session,
+        owner_id=owner_id,
         recipe_id=recipe.id,
-        origin="user_edit",
-        review_status="approved",
-        content=payload.content.model_dump(mode="json"),
-        approved_at=func.now(),
+        version_id=recipe.current_version_id,
     )
-    session.add(version)
-    session.flush()
+    if version is None:
+        raise not_found
 
-    recipe.current_version_id = version.id
-    session.commit()
-
-    # Load server-generated timestamps.
-    session.refresh(recipe)
-    session.refresh(version)
-
-    return RecipeRead(
-        id=recipe.id,
-        created_at=recipe.created_at,
-        updated_at=recipe.updated_at,
-        current_version=RecipeVersionRead.model_validate(version),
-    )
+    return _recipe_read(recipe, version)

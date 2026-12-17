@@ -99,6 +99,8 @@ uv run alembic upgrade head
 
 ```sh
 pnpm exec nx test simmer-backend   # pytest, against a real Postgres
+pnpm exec nx lint simmer-backend   # ruff: lint + formatting check
+pnpm exec nx format simmer-backend # ruff: apply safe fixes + formatting
 pnpm exec nx run-many -t test typecheck lint -p simmer-web
 ```
 

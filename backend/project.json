@@ -17,6 +17,24 @@
         "cwd": "backend",
         "command": "uv run pytest"
       }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "backend",
+        "commands": ["uv run ruff check .", "uv run ruff format --check ."],
+        "parallel": false
+      }
+    },
+    "format": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "backend",
+        "commands": ["uv run ruff check --fix .", "uv run ruff format ."],
+        "parallel": false
+      }
     }
   }
 }
