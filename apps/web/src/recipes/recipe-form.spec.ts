@@ -1,0 +1,170 @@
+import {
+  type IngredientRow,
+  type RecipeFormValues,
+  type StepRow,
+  toRecipePayload,
+} from './recipe-form';
+
+let nextKey = 0;
+
+function ingredient(fields: Partial<IngredientRow> = {}): IngredientRow {
+  return {
+    key: nextKey++,
+    originalText: '',
+    item: '',
+    quantity: '',
+    unit: '',
+    preparation: '',
+    ...fields,
+  };
+}
+
+function step(instruction: string): StepRow {
+  return { key: nextKey++, instruction };
+}
+
+function form(fields: Partial<RecipeFormValues> = {}): RecipeFormValues {
+  return { title: 'Tomato pasta', description: '', ingredients: [], steps: [], ...fields };
+}
+
+describe('toRecipePayload', () => {
+  it('builds the API request from filled-in rows', () => {
+    const result = toRecipePayload(
+      form({
+        title: '  Tomato pasta  ',
+        description: ' Quick weeknight dinner ',
+        ingredients: [
+          ingredient({
+            originalText: '200 g spaghetti',
+            item: 'spaghetti',
+            quantity: '200',
+            unit: 'g',
+          }),
+        ],
+        steps: [step(' Boil the pasta. '), step('Add the sauce.')],
+      }),
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      payload: {
+        content: {
+          title: 'Tomato pasta',
+          description: 'Quick weeknight dinner',
+          ingredients: [
+            {
+              original_text: '200 g spaghetti',
+              item: 'spaghetti',
+              quantity: 200,
+              unit: 'g',
+              preparation: null,
+            },
+          ],
+          steps: [{ instruction: 'Boil the pasta.' }, { instruction: 'Add the sauce.' }],
+        },
+      },
+    });
+  });
+
+  it('keeps vague amounts as text without inventing a quantity', () => {
+    const result = toRecipePayload(
+      form({ ingredients: [ingredient({ originalText: 'salt to taste', item: 'salt' })] }),
+    );
+
+    expect(result.ok && result.payload.content.ingredients).toEqual([
+      { original_text: 'salt to taste', item: 'salt', quantity: null, unit: null, preparation: null },
+    ]);
+  });
+
+  it('sends blank optional fields as null', () => {
+    const result = toRecipePayload(
+      form({
+        description: '   ',
+        ingredients: [ingredient({ originalText: 'eggs', item: ' ', unit: '', preparation: '  ' })],
+      }),
+    );
+
+    expect(result.ok && result.payload.content).toMatchObject({
+      description: null,
+      ingredients: [{ original_text: 'eggs', item: null, quantity: null, unit: null, preparation: null }],
+    });
+  });
+
+  it('accepts zero and decimal quantities', () => {
+    const result = toRecipePayload(
+      form({
+        ingredients: [
+          ingredient({ originalText: 'no sugar', quantity: '0' }),
+          ingredient({ originalText: '1.5 l stock', quantity: '1.5' }),
+        ],
+      }),
+    );
+
+    expect(result.ok && result.payload.content.ingredients?.map((i) => i.quantity)).toEqual([0, 1.5]);
+  });
+
+  it('skips completely empty rows', () => {
+    const result = toRecipePayload(
+      form({
+        ingredients: [ingredient(), ingredient({ originalText: 'eggs' }), ingredient({ unit: '  ' })],
+        steps: [step(''), step('Whisk.'), step('   ')],
+      }),
+    );
+
+    expect(result.ok && result.payload.content.ingredients?.map((i) => i.original_text)).toEqual([
+      'eggs',
+    ]);
+    expect(result.ok && result.payload.content.steps).toEqual([{ instruction: 'Whisk.' }]);
+  });
+
+  it('allows a recipe with only a title', () => {
+    expect(toRecipePayload(form())).toEqual({
+      ok: true,
+      payload: { content: { title: 'Tomato pasta', description: null, ingredients: [], steps: [] } },
+    });
+  });
+
+  it('requires a title', () => {
+    expect(toRecipePayload(form({ title: '   ' }))).toEqual({
+      ok: false,
+      errors: ['Title is required.'],
+    });
+  });
+
+  it('requires the ingredient text when other details are filled in', () => {
+    const result = toRecipePayload(form({ ingredients: [ingredient({ item: 'flour', quantity: '100' })] }));
+
+    expect(result).toEqual({
+      ok: false,
+      errors: ['Ingredient 1: write the ingredient as it appears in the recipe.'],
+    });
+  });
+
+  it.each(['-1', 'abc', '1,5', 'Infinity', '2-3'])('rejects the quantity %j', (quantity) => {
+    const result = toRecipePayload(
+      form({ ingredients: [ingredient({ originalText: 'flour', quantity })] }),
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      errors: ['Ingredient 1: quantity must be a number of 0 or more.'],
+    });
+  });
+
+  it('reports every problem at once, numbered by row', () => {
+    const result = toRecipePayload(
+      form({
+        title: '',
+        ingredients: [
+          ingredient({ originalText: 'eggs' }),
+          ingredient({ originalText: 'flour', quantity: '-5' }),
+        ],
+      }),
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      errors: ['Title is required.', 'Ingredient 2: quantity must be a number of 0 or more.'],
+    });
+  });
+});
