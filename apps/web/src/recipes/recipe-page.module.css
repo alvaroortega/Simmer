@@ -1,0 +1,12 @@
+.empty {
+  color: #666;
+  font-style: italic;
+}
+
+.error {
+  border: 1px solid #b42318;
+  background: #fee4e2;
+  color: #b42318;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+}

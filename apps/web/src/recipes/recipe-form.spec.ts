@@ -1,4 +1,5 @@
 import {
+  describeApiError,
   type IngredientRow,
   type RecipeFormValues,
   type StepRow,
@@ -63,6 +64,8 @@ describe('toRecipePayload', () => {
           steps: [{ instruction: 'Boil the pasta.' }, { instruction: 'Add the sauce.' }],
         },
       },
+      ingredientFormRows: [0],
+      stepFormRows: [0, 1],
     });
   });
 
@@ -121,6 +124,8 @@ describe('toRecipePayload', () => {
     expect(toRecipePayload(form())).toEqual({
       ok: true,
       payload: { content: { title: 'Tomato pasta', description: null, ingredients: [], steps: [] } },
+      ingredientFormRows: [],
+      stepFormRows: [],
     });
   });
 
@@ -166,5 +171,47 @@ describe('toRecipePayload', () => {
       ok: false,
       errors: ['Title is required.', 'Ingredient 2: quantity must be a number of 0 or more.'],
     });
+  });
+});
+
+describe('form row tracking', () => {
+  it('records which form row each submitted ingredient and step came from', () => {
+    const result = toRecipePayload(
+      form({
+        ingredients: [ingredient(), ingredient({ originalText: 'eggs' }), ingredient(), ingredient({ originalText: 'milk' })],
+        steps: [step(''), step('Whisk.')],
+      }),
+    );
+
+    expect(result.ok && [result.ingredientFormRows, result.stepFormRows]).toEqual([[1, 3], [1]]);
+  });
+});
+
+describe('describeApiError', () => {
+  const rows = { ingredientFormRows: [1, 3], stepFormRows: [2] };
+
+  it('names the form row, not the submitted position', () => {
+    expect(
+      describeApiError(
+        ['body', 'content', 'ingredients', 1, 'quantity'],
+        'Input should be greater than or equal to 0',
+        rows,
+      ),
+    ).toBe('Ingredient 4 quantity: Input should be greater than or equal to 0');
+    expect(
+      describeApiError(['body', 'content', 'steps', 0, 'instruction'], 'String should have at least 1 character', rows),
+    ).toBe('Step 3 instruction: String should have at least 1 character');
+  });
+
+  it('labels top-level content fields', () => {
+    expect(
+      describeApiError(['body', 'content', 'title'], 'String should have at least 1 character', rows),
+    ).toBe('Title: String should have at least 1 character');
+  });
+
+  it('falls back to the message for errors about the whole recipe', () => {
+    expect(
+      describeApiError(['body', 'content'], 'Value error, ingredients contain duplicate ids', rows),
+    ).toBe('Value error, ingredients contain duplicate ids');
   });
 });

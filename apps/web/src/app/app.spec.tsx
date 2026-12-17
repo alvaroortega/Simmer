@@ -4,6 +4,11 @@ import { MemoryRouter } from 'react-router';
 
 import App from './app';
 
+const RECIPE_ID = '123e4567-e89b-42d3-a456-426614174000';
+
+const jsonResponse = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -14,10 +19,15 @@ function renderAt(path: string) {
 
 describe('App routing', () => {
   beforeEach(() => {
-    // The header's health check runs on every page.
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: 'ok' }), { status: 200 })),
+      vi.fn((url: string) =>
+        Promise.resolve(
+          url === '/api/health'
+            ? jsonResponse({ status: 'ok' })
+            : jsonResponse({ detail: 'Recipe not found' }, 404),
+        ),
+      ),
     );
   });
 
@@ -39,15 +49,11 @@ describe('App routing', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'New recipe' })).toBeTruthy();
   });
 
-  it('routes /recipes/:recipeId to the recipe page', () => {
-    renderAt('/recipes/123e4567-e89b-42d3-a456-426614174000');
+  it('routes /recipes/:recipeId to the recipe page', async () => {
+    renderAt(`/recipes/${RECIPE_ID}`);
 
-    expect(
-      screen.getByRole('heading', {
-        level: 1,
-        name: 'Recipe 123e4567-e89b-42d3-a456-426614174000',
-      }),
-    ).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Recipe not found' })).toBeTruthy();
+    expect(fetch).toHaveBeenCalledWith(`/api/recipes/${RECIPE_ID}`, expect.anything());
   });
 
   it('shows a not-found page for unknown URLs', () => {
