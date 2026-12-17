@@ -11,7 +11,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Read Recipes
+         * @description List the owner's recipes, most recently updated first.
+         */
+        get: operations["read_recipes_recipes_get"];
         put?: never;
         /**
          * Create Recipe
@@ -151,6 +155,17 @@ export interface components {
         RecipeCreate: {
             content: components["schemas"]["RecipeContent-Input"];
         };
+        /** RecipeListRead */
+        RecipeListRead: {
+            /** Items */
+            items: components["schemas"]["RecipeSummaryRead"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Has More */
+            has_more: boolean;
+        };
         /** RecipeRead */
         RecipeRead: {
             /**
@@ -169,6 +184,21 @@ export interface components {
              */
             updated_at: string;
             current_version: components["schemas"]["RecipeVersionRead"];
+        };
+        /** RecipeSummaryRead */
+        RecipeSummaryRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** RecipeVersionRead */
         RecipeVersionRead: {
@@ -240,6 +270,38 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    read_recipes_recipes_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeListRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_recipe_recipes_post: {
         parameters: {
             query?: never;

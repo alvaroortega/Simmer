@@ -1,0 +1,29 @@
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid #eee;
+}
+
+.date,
+.note {
+  color: #666;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.error {
+  border: 1px solid #b42318;
+  background: #fee4e2;
+  color: #b42318;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+}

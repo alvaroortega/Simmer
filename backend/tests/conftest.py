@@ -12,6 +12,10 @@ TEST_DATABASE_URL = os.environ.get(
     "postgresql+psycopg://simmer:simmer_local@127.0.0.1:5432/simmer_test",
 )
 TEST_OWNER_ID = UUID("00000000-0000-4000-8000-000000000001")
+
+if not (make_url(TEST_DATABASE_URL).database or "").endswith("_test"):
+    pytest.exit("Refusing to run: tests may only use a database whose name ends in '_test'.", 2)
+
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["DEV_OWNER_ID"] = str(TEST_OWNER_ID)
 

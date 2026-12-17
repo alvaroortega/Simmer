@@ -25,7 +25,9 @@ describe('App routing', () => {
         Promise.resolve(
           url === '/api/health'
             ? jsonResponse({ status: 'ok' })
-            : jsonResponse({ detail: 'Recipe not found' }, 404),
+            : url === '/api/recipes'
+              ? jsonResponse({ items: [], limit: 50, offset: 0, has_more: false })
+              : jsonResponse({ detail: 'Recipe not found' }, 404),
         ),
       ),
     );

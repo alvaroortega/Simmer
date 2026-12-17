@@ -89,3 +89,16 @@ class RecipeRead(BaseModel):
     created_at: datetime
     updated_at: datetime
     current_version: RecipeVersionRead
+
+
+class RecipeSummaryRead(BaseModel):
+    id: UUID
+    title: str
+    updated_at: datetime
+
+
+class RecipeListRead(BaseModel):
+    items: list[RecipeSummaryRead]
+    limit: int
+    offset: int
+    has_more: bool

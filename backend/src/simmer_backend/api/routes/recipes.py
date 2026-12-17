@@ -1,15 +1,23 @@
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 
 from simmer_backend.api.dependencies import CurrentOwnerDep, SessionDep
 from simmer_backend.db.models import Recipe, RecipeVersion
-from simmer_backend.schemas.recipes import RecipeCreate, RecipeRead, RecipeVersionRead
+from simmer_backend.schemas.recipes import (
+    RecipeCreate,
+    RecipeListRead,
+    RecipeRead,
+    RecipeSummaryRead,
+    RecipeVersionRead,
+)
 from simmer_backend.services.recipes import (
     approve_version,
     create_recipe_draft,
     get_recipe,
     get_recipe_version,
+    list_recipes,
 )
 
 router = APIRouter(prefix="/recipes", tags=["recipes"])
@@ -40,6 +48,23 @@ def create_recipe(
         approve_version(session, recipe=recipe, version=version)
 
     return _recipe_read(recipe, version)
+
+
+@router.get("")
+def read_recipes(
+    session: SessionDep,
+    owner_id: CurrentOwnerDep,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> RecipeListRead:
+    """List the owner's recipes, most recently updated first."""
+    page = list_recipes(session, owner_id=owner_id, limit=limit, offset=offset)
+    return RecipeListRead(
+        items=[RecipeSummaryRead(**item._asdict()) for item in page.items],
+        limit=limit,
+        offset=offset,
+        has_more=page.has_more,
+    )
 
 
 @router.get("/{recipe_id}")

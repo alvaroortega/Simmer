@@ -8,6 +8,7 @@ operations can be combined atomically::
     # Committed here; rolled back instead if the block raised.
 """
 
+from datetime import datetime
 from typing import NamedTuple
 from uuid import UUID
 
@@ -23,6 +24,17 @@ SCHEMA_VERSION = 1
 class CreatedRecipe(NamedTuple):
     recipe: Recipe
     version: RecipeVersion
+
+
+class RecipeSummary(NamedTuple):
+    id: UUID
+    title: str
+    updated_at: datetime
+
+
+class RecipeSummaryPage(NamedTuple):
+    items: list[RecipeSummary]
+    has_more: bool
 
 
 def create_recipe_draft(
@@ -110,3 +122,28 @@ def get_recipe_version(
             Recipe.owner_id == owner_id,
         )
     )
+
+
+def list_recipes(
+    session: Session,
+    *,
+    owner_id: UUID,
+    limit: int,
+    offset: int,
+) -> RecipeSummaryPage:
+    """Owner's non-archived recipes that have an approved version, newest first."""
+    rows = session.execute(
+        select(
+            Recipe.id,
+            RecipeVersion.content["title"].astext.label("title"),
+            Recipe.updated_at,
+        )
+        .join(RecipeVersion, RecipeVersion.id == Recipe.current_version_id)
+        .where(Recipe.owner_id == owner_id, Recipe.archived_at.is_(None))
+        .order_by(Recipe.updated_at.desc(), Recipe.id.desc())
+        .limit(limit + 1)
+        .offset(offset)
+    ).all()
+
+    items = [RecipeSummary(*row) for row in rows[:limit]]
+    return RecipeSummaryPage(items=items, has_more=len(rows) > limit)
