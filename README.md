@@ -52,11 +52,22 @@ cd backend && uv sync && cp .env.example .env && cd ..
 pnpm infra:up                                   # start Postgres
 (cd backend && uv run alembic upgrade head)     # apply migrations
 
-pnpm dev   # starts Postgres, then the API and UI in parallel
+pnpm dev   # starts Postgres, then the API and UI in the foreground (Ctrl+C to stop)
 ```
 
 - UI: http://localhost:4200
 - API: http://localhost:8000. In development the Vite server proxies `/api/*` to the backend, with the `/api` prefix removed.
+
+To run everything in the background instead:
+
+```sh
+pnpm dev:start    # start Postgres, API and UI; returns once they're up
+pnpm dev:status   # are they running?
+pnpm dev:logs     # follow server logs
+pnpm dev:stop     # stop the servers it started, then Postgres (data is kept)
+```
+
+`dev:start` refuses to start if port 8000 or 4200 is already in use, and `dev:stop` only stops the processes `dev:start` launched.
 
 To run the pieces separately:
 

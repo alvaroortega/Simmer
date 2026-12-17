@@ -39,6 +39,9 @@ htmlcov/
 # logs
 *.log
 
+# dev:start state (PID, logs)
+.dev/
+
 # local planning docs
 docs/
 
