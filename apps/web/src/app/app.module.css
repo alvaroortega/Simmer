@@ -1,23 +1,24 @@
 .page {
   font-family: system-ui, sans-serif;
   max-width: 40rem;
-  margin: 4rem auto;
-  padding: 0 1rem;
+  margin: 0 auto;
+  padding: 1rem;
 }
 
-.health {
-  display: inline-block;
-  padding: 0.25rem 0.75rem;
-  border-radius: 999px;
-  background: #eee;
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding-bottom: 1rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid #ddd;
 }
 
-.health[data-state='ok'] {
-  background: #d1fadf;
-  color: #05603a;
-}
-
-.health[data-state='error'] {
-  background: #fee4e2;
-  color: #b42318;
+.brand {
+  font-weight: 700;
+  font-size: 1.25rem;
+  text-decoration: none;
+  color: inherit;
+  margin-right: auto;
 }

@@ -1,0 +1,18 @@
+.health {
+  display: inline-block;
+  margin: 0;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  background: #eee;
+  font-size: 0.875rem;
+}
+
+.health[data-state='ok'] {
+  background: #d1fadf;
+  color: #05603a;
+}
+
+.health[data-state='error'] {
+  background: #fee4e2;
+  color: #b42318;
+}

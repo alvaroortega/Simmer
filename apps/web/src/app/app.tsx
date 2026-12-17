@@ -1,44 +1,35 @@
-import { useEffect, useState } from 'react';
+import { Link, Route, Routes } from 'react-router';
+
+import { NewRecipePage } from '../recipes/new-recipe-page';
+import { RecipePage } from '../recipes/recipe-page';
 import styles from './app.module.css';
+import { HealthStatus } from './health-status';
+import { HomePage } from './home-page';
+import { NotFoundPage } from './not-found-page';
 
-type HealthStatus =
-  | { state: 'loading' }
-  | { state: 'ok'; status: string }
-  | { state: 'error'; message: string };
-
+/** App shell: a shared header, then the page for the current URL. */
 export function App() {
-  const [health, setHealth] = useState<HealthStatus>({ state: 'loading' });
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    fetch('/api/health', { signal: controller.signal })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const body: { status: string } = await res.json();
-        setHealth({ state: 'ok', status: body.status });
-      })
-      .catch((err: unknown) => {
-        if (controller.signal.aborted) return;
-        setHealth({
-          state: 'error',
-          message: err instanceof Error ? err.message : String(err),
-        });
-      });
-
-    return () => controller.abort();
-  }, []);
-
   return (
-    <main className={styles.page}>
-      <h1>Simmer</h1>
-      <p className={styles.health} data-state={health.state}>
-        API:{' '}
-        {health.state === 'loading' && 'checking…'}
-        {health.state === 'ok' && health.status}
-        {health.state === 'error' && `unreachable (${health.message})`}
-      </p>
-    </main>
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <Link to="/" className={styles.brand}>
+          Simmer
+        </Link>
+        <nav>
+          <Link to="/recipes/new">New recipe</Link>
+        </nav>
+        <HealthStatus />
+      </header>
+
+      <main>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/recipes/new" element={<NewRecipePage />} />
+          <Route path="/recipes/:recipeId" element={<RecipePage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </main>
+    </div>
   );
 }
 
