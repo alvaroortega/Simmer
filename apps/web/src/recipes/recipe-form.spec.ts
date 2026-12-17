@@ -1,8 +1,10 @@
+import type { RecipeContent } from '../api/recipes';
 import {
   describeApiError,
   type IngredientRow,
   type RecipeFormValues,
   type StepRow,
+  toFormValues,
   toRecipePayload,
 } from './recipe-form';
 
@@ -213,5 +215,55 @@ describe('describeApiError', () => {
     expect(
       describeApiError(['body', 'content'], 'Value error, ingredients contain duplicate ids', rows),
     ).toBe('Value error, ingredients contain duplicate ids');
+  });
+});
+
+describe('editing an existing recipe', () => {
+  const content: RecipeContent = {
+    title: 'Tomato pasta',
+    description: null,
+    language: null,
+    ingredients: [
+      { id: 'ing-1', original_text: '200 g spaghetti', item: 'spaghetti', quantity: 200, unit: 'g', preparation: null },
+      { id: 'ing-2', original_text: 'salt to taste', item: null, quantity: null, unit: null, preparation: null },
+    ],
+    steps: [{ id: 'step-1', instruction: 'Boil the pasta.' }],
+  };
+
+  it('turns saved content into form rows', () => {
+    let key = 0;
+    const values = toFormValues(content, () => key++);
+
+    expect(values).toEqual({
+      title: 'Tomato pasta',
+      description: '',
+      ingredients: [
+        { key: 0, id: 'ing-1', originalText: '200 g spaghetti', item: 'spaghetti', quantity: '200', unit: 'g', preparation: '' },
+        { key: 1, id: 'ing-2', originalText: 'salt to taste', item: '', quantity: '', unit: '', preparation: '' },
+      ],
+      steps: [{ key: 2, id: 'step-1', instruction: 'Boil the pasta.' }],
+    });
+  });
+
+  it('round-trips without changes and keeps ingredient and step ids', () => {
+    let key = 0;
+    const result = toRecipePayload(toFormValues(content, () => key++));
+
+    expect(result.ok && result.payload.content).toEqual({
+      title: 'Tomato pasta',
+      description: null,
+      ingredients: [
+        { id: 'ing-1', original_text: '200 g spaghetti', item: 'spaghetti', quantity: 200, unit: 'g', preparation: null },
+        { id: 'ing-2', original_text: 'salt to taste', item: null, quantity: null, unit: null, preparation: null },
+      ],
+      steps: [{ id: 'step-1', instruction: 'Boil the pasta.' }],
+    });
+  });
+
+  it('sends no id for rows added in the form', () => {
+    const result = toRecipePayload(form({ ingredients: [ingredient({ originalText: 'eggs' })], steps: [step('Whisk.')] }));
+
+    expect(result.ok && result.payload.content.ingredients?.[0]).not.toHaveProperty('id');
+    expect(result.ok && result.payload.content.steps?.[0]).not.toHaveProperty('id');
   });
 });

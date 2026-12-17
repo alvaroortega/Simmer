@@ -1,7 +1,8 @@
-import type { IngredientCreate, RecipeCreate, StepCreate } from '../api/recipes';
+import type { IngredientCreate, RecipeContent, RecipeCreate, StepCreate } from '../api/recipes';
 
 export interface IngredientRow {
   key: number;
+  id?: string;
   originalText: string;
   item: string;
   quantity: string;
@@ -11,6 +12,7 @@ export interface IngredientRow {
 
 export interface StepRow {
   key: number;
+  id?: string;
   instruction: string;
 }
 
@@ -54,6 +56,7 @@ export function toRecipePayload(values: RecipeFormValues): ToPayloadResult {
     }
 
     ingredients.push({
+      ...(row.id && { id: row.id }),
       original_text: row.originalText.trim(),
       item: nullIfBlank(row.item),
       quantity,
@@ -67,7 +70,7 @@ export function toRecipePayload(values: RecipeFormValues): ToPayloadResult {
   const stepFormRows: number[] = [];
   values.steps.forEach((row, index) => {
     if (isBlank(row.instruction)) return;
-    steps.push({ instruction: row.instruction.trim() });
+    steps.push({ ...(row.id && { id: row.id }), instruction: row.instruction.trim() });
     stepFormRows.push(index);
   });
 
@@ -85,6 +88,27 @@ export function toRecipePayload(values: RecipeFormValues): ToPayloadResult {
     },
     ingredientFormRows,
     stepFormRows,
+  };
+}
+
+export function toFormValues(content: RecipeContent, nextKey: () => number): RecipeFormValues {
+  return {
+    title: content.title,
+    description: content.description ?? '',
+    ingredients: content.ingredients.map((ingredient) => ({
+      key: nextKey(),
+      id: ingredient.id,
+      originalText: ingredient.original_text,
+      item: ingredient.item ?? '',
+      quantity: ingredient.quantity === null ? '' : String(ingredient.quantity),
+      unit: ingredient.unit ?? '',
+      preparation: ingredient.preparation ?? '',
+    })),
+    steps: content.steps.map((step) => ({
+      key: nextKey(),
+      id: step.id,
+      instruction: step.instruction,
+    })),
   };
 }
 

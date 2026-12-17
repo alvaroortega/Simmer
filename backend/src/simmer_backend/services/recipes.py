@@ -16,9 +16,13 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from simmer_backend.db.models import Recipe, RecipeVersion
-from simmer_backend.schemas.recipes import RecipeCreate
+from simmer_backend.schemas.recipes import RecipeContent, RecipeCreate
 
 SCHEMA_VERSION = 1
+
+
+class StaleVersionError(Exception):
+    """The edit was based on a version that is no longer the recipe's current one."""
 
 
 class CreatedRecipe(NamedTuple):
@@ -54,18 +58,48 @@ def create_recipe_draft(
     # The version references the recipe, so the recipe row must exist first.
     session.flush()
 
+    version = _add_draft_version(session, recipe_id=recipe.id, content=data.content)
+    return CreatedRecipe(recipe=recipe, version=version)
+
+
+def create_recipe_version(
+    session: Session,
+    *,
+    recipe: Recipe,
+    base_version_id: UUID,
+    content: RecipeContent,
+) -> RecipeVersion:
+    """Add a draft version edited from `base_version_id`, without committing.
+
+    Load `recipe` with `get_recipe(..., for_update=True)` so concurrent edits
+    can't both pass the staleness check.
+    """
+    if recipe.current_version_id != base_version_id:
+        raise StaleVersionError
+    return _add_draft_version(
+        session, recipe_id=recipe.id, content=content, parent_version_id=base_version_id
+    )
+
+
+def _add_draft_version(
+    session: Session,
+    *,
+    recipe_id: UUID,
+    content: RecipeContent,
+    parent_version_id: UUID | None = None,
+) -> RecipeVersion:
     version = RecipeVersion(
-        recipe_id=recipe.id,
+        recipe_id=recipe_id,
+        parent_version_id=parent_version_id,
         schema_version=SCHEMA_VERSION,
         origin="user_edit",
         review_status="draft",
         # mode="json" turns UUIDs into strings; None stays null.
-        content=data.content.model_dump(mode="json"),
+        content=content.model_dump(mode="json"),
     )
     session.add(version)
     session.flush()
-
-    return CreatedRecipe(recipe=recipe, version=version)
+    return version
 
 
 def approve_version(session: Session, *, recipe: Recipe, version: RecipeVersion) -> None:
@@ -86,19 +120,27 @@ def approve_version(session: Session, *, recipe: Recipe, version: RecipeVersion)
     session.refresh(version, attribute_names=["approved_at"])
 
 
-def get_recipe(session: Session, *, owner_id: UUID, recipe_id: UUID) -> Recipe | None:
+def get_recipe(
+    session: Session,
+    *,
+    owner_id: UUID,
+    recipe_id: UUID,
+    for_update: bool = False,
+) -> Recipe | None:
     """Return an owner's non-archived recipe, or None.
 
     As with get_recipe_version, a missing recipe and another owner's recipe
-    are indistinguishable to the caller.
+    are indistinguishable to the caller. `for_update` locks the row until the
+    transaction ends.
     """
-    return session.scalar(
-        select(Recipe).where(
-            Recipe.id == recipe_id,
-            Recipe.owner_id == owner_id,
-            Recipe.archived_at.is_(None),
-        )
+    query = select(Recipe).where(
+        Recipe.id == recipe_id,
+        Recipe.owner_id == owner_id,
+        Recipe.archived_at.is_(None),
     )
+    if for_update:
+        query = query.with_for_update()
+    return session.scalar(query)
 
 
 def get_recipe_version(

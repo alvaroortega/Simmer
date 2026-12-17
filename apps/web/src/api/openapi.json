@@ -146,6 +146,60 @@
         }
       }
     },
+    "/recipes/{recipe_id}/versions": {
+      "post": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Edit Recipe",
+        "description": "Save an edit as a new version and make it current; earlier versions are kept.\n\nManual edits are approved immediately, like new manual recipes (A11). Returns\n409 if the recipe changed after `base_version_id` was loaded.",
+        "operationId": "edit_recipe_recipes__recipe_id__versions_post",
+        "parameters": [
+          {
+            "name": "recipe_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Recipe Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipeVersionCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -527,6 +581,25 @@
           "updated_at"
         ],
         "title": "RecipeSummaryRead"
+      },
+      "RecipeVersionCreate": {
+        "properties": {
+          "base_version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Base Version Id"
+          },
+          "content": {
+            "$ref": "#/components/schemas/RecipeContent-Input"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "base_version_id",
+          "content"
+        ],
+        "title": "RecipeVersionCreate"
       },
       "RecipeVersionRead": {
         "properties": {

@@ -72,6 +72,11 @@ class RecipeCreate(InputModel):
     content: RecipeContent
 
 
+class RecipeVersionCreate(InputModel):
+    base_version_id: UUID
+    content: RecipeContent
+
+
 class RecipeVersionRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

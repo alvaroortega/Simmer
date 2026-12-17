@@ -10,11 +10,14 @@ from simmer_backend.schemas.recipes import (
     RecipeListRead,
     RecipeRead,
     RecipeSummaryRead,
+    RecipeVersionCreate,
     RecipeVersionRead,
 )
 from simmer_backend.services.recipes import (
+    StaleVersionError,
     approve_version,
     create_recipe_draft,
+    create_recipe_version,
     get_recipe,
     get_recipe_version,
     list_recipes,
@@ -93,5 +96,38 @@ def read_recipe(
     )
     if version is None:
         raise not_found
+
+    return _recipe_read(recipe, version)
+
+
+@router.post("/{recipe_id}/versions", status_code=status.HTTP_201_CREATED)
+def edit_recipe(
+    recipe_id: UUID,
+    payload: RecipeVersionCreate,
+    session: SessionDep,
+    owner_id: CurrentOwnerDep,
+) -> RecipeRead:
+    """Save an edit as a new version and make it current; earlier versions are kept.
+
+    Manual edits are approved immediately, like new manual recipes (A11). Returns
+    409 if the recipe changed after `base_version_id` was loaded.
+    """
+    with session.begin():
+        recipe = get_recipe(session, owner_id=owner_id, recipe_id=recipe_id, for_update=True)
+        if recipe is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Recipe not found")
+        try:
+            version = create_recipe_version(
+                session,
+                recipe=recipe,
+                base_version_id=payload.base_version_id,
+                content=payload.content,
+            )
+        except StaleVersionError:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The recipe has changed since it was loaded",
+            ) from None
+        approve_version(session, recipe=recipe, version=version)
 
     return _recipe_read(recipe, version)

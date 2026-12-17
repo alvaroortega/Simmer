@@ -22,3 +22,13 @@ export function getRecipe(id: string, signal?: AbortSignal): Promise<RecipeRead>
 export function listRecipes(signal?: AbortSignal): Promise<RecipeList> {
   return apiRequest<RecipeList>('/recipes', { signal });
 }
+
+export type RecipeVersionCreate = components['schemas']['RecipeVersionCreate'];
+export type RecipeContent = components['schemas']['RecipeContent-Output'];
+
+export function createRecipeVersion(recipeId: string, body: RecipeVersionCreate): Promise<RecipeRead> {
+  return apiRequest<RecipeRead>(`/recipes/${encodeURIComponent(recipeId)}/versions`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}

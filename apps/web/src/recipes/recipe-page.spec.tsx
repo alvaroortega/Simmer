@@ -69,6 +69,9 @@ describe('RecipePage', () => {
     expect(screen.getByText('Loading recipe…')).toBeTruthy();
     expect(await screen.findByRole('heading', { level: 1, name: 'Tomato pasta' })).toBeTruthy();
     expect(screen.getByText('Quick weeknight dinner')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Edit recipe' }).getAttribute('href')).toBe(
+      `/recipes/${RECIPE_ID}/edit`,
+    );
     expect(fetch).toHaveBeenCalledWith(`/api/recipes/${RECIPE_ID}`, expect.anything());
 
     const [ingredientList, stepList] = screen.getAllByRole('list');
